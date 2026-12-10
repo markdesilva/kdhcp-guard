@@ -327,47 +327,52 @@ And your included reservation files structured as JSON reservation arrays:
 ### Logging In
 Navigate to `[https://your.server.fqdn](https://your.server.fqdn)` in your browser.
 
-<img width="512" height="503" alt="Login Screen" src="[https://github.com/user-attachments/assets/3f6a4c0d-0eeb-4404-af36-72925f1182be](https://github.com/user-attachments/assets/3f6a4c0d-0eeb-4404-af36-72925f1182be)" />
+<img width="512" height="503" alt="6" src="https://github.com/user-attachments/assets/05376b56-5877-4d76-8c05-d51d9ca634af" />
 
 * **Default Username:** `admin`
 * **Default Password:** `password`
+
+<img width="1487" height="894" alt="7" src="https://github.com/user-attachments/assets/0dd1547d-aa92-428f-b1c8-91c93d2b447f" />
 
 > **Important:** Immediately go to **Admin → User Administration** in the side panel to change the default `admin` password.
 
 ### Dashboard & Live Activity
 * **Service Controls:** The top-right header displays `START`, `STOP`, and `RESTART` buttons alongside a live status indicator (green when `kea-dhcp4-server` is active, red when stopped).
 
-  <img width="191" height="48" alt="Service Controls" src="[https://github.com/user-attachments/assets/117269dc-f296-4711-85df-8ec19dcac42e](https://github.com/user-attachments/assets/117269dc-f296-4711-85df-8ec19dcac42e)" />
+ <img width="191" height="48" alt="8" src="https://github.com/user-attachments/assets/3d66e850-d43f-48de-aeff-a7182cae7fcf" />
 
 * **Live View:** Streams both the Kea DHCP log file and the active Kea lease file in real time. Includes font-size controls, stream clearing, and instant text search filtering.
 
-  <img width="1487" height="894" alt="Live Activity View" src="[https://github.com/user-attachments/assets/26c401e0-942c-4107-bea6-ac204ffd87f9](https://github.com/user-attachments/assets/26c401e0-942c-4107-bea6-ac204ffd87f9)" />
-
-  <img width="172" height="77" alt="Font Controls" src="[https://github.com/user-attachments/assets/fcf59de3-c928-4288-9c20-0fba61913e2e](https://github.com/user-attachments/assets/fcf59de3-c928-4288-9c20-0fba61913e2e)" /> <img width="238" height="128" alt="Stream Search" src="[https://github.com/user-attachments/assets/b90729f8-a52e-4005-980b-2ab11c6152b1](https://github.com/user-attachments/assets/b90729f8-a52e-4005-980b-2ab11c6152b1)" />
+  <img width="238" height="128" alt="10" src="https://github.com/user-attachments/assets/a0414350-2da6-4e03-b325-78638177116d" />
+  <img width="172" height="77" alt="9" src="https://github.com/user-attachments/assets/9252f53e-1411-4c87-a11f-d033251fcd0d" />
 
 ### Network Segments & Client Tiles
 * Clicking any subnet under **Network Segments** displays tiles for all leased (`LEASED`) and static (`STATIC`) hosts in that subnet, including remaining lease countdowns.
 * Tiles can be sorted by **Hostname**, **IP Address**, or **Live Hosts**.
 
-  <img width="321" height="105" alt="Sort Options" src="[https://github.com/user-attachments/assets/109ba1d2-dbbc-42a6-8816-35e503b135b6](https://github.com/user-attachments/assets/109ba1d2-dbbc-42a6-8816-35e503b135b6)" />
-
+  <img width="1474" height="509" alt="11" src="https://github.com/user-attachments/assets/ea4b026c-ef70-4992-a196-a1fc289c990a" />
+  
 * **Ping Graphs:** Click the upper body of any client tile to view its live latency graph. *(Note: If a host blocks ICMP ping, its status icon remains red and no latency graph is plotted.)*
 
-  <img width="1474" height="509" alt="Network Segments Grid" src="[https://github.com/user-attachments/assets/dfc960fa-84e1-45e0-a8f0-a7a4ef60872b](https://github.com/user-attachments/assets/dfc960fa-84e1-45e0-a8f0-a7a4ef60872b)" />
+  <img width="422" height="496" alt="12" src="https://github.com/user-attachments/assets/3ce5921c-8fdd-44a9-9648-98470abe7646" />
 
 * **Client Details & Deletion:** Click the **Details** footer on any tile to add or edit notes (`Description`, `Admin`, `Comments`). Clicking the trash icon deletes a static host from your Kea configuration and database—**use with caution** (dynamic leases cannot be deleted via this button).
 
-  <img width="422" height="496" alt="Client Details Modal" src="[https://github.com/user-attachments/assets/efd03ac4-0f5a-4fd8-a7cc-b8c3cc011315](https://github.com/user-attachments/assets/efd03ac4-0f5a-4fd8-a7cc-b8c3cc011315)" />
+  <img width="553" height="591" alt="13" src="https://github.com/user-attachments/assets/dd161026-95fa-4788-bdee-c3f519da6d98" />
 
 ### Static Registration & User Administration
 * **Add / Modify Host:** Under **Admin → Static Registration/Modification**, select a target configuration file and enter a Hostname, IP, and MAC address. Clicking the Hostname field lets you pick an existing static host to auto-fill and update its record. Duplicate hostnames, IPs, or MACs across files are automatically flagged.
 
-  <img width="553" height="591" alt="Static Registration Form" src="[https://github.com/user-attachments/assets/b01af275-584f-44d2-bfb5-85a63974199e](https://github.com/user-attachments/assets/b01af275-584f-44d2-bfb5-85a63974199e)" />
+  <img width="935" height="336" alt="14" src="https://github.com/user-attachments/assets/cf84a055-07d2-4544-9d07-14d0b74facd7" />
 
 * **User Administration:** Add new admin accounts or reset passwords under **Admin → User Administration**.
 
-  <img width="935" height="336" alt="User Administration" src="[https://github.com/user-attachments/assets/a6fb9387-accb-4e8c-8469-a0627d7c0830](https://github.com/user-attachments/assets/a6fb9387-accb-4e8c-8469-a0627d7c0830)" />
+  <img width="346" height="163" alt="5" src="https://github.com/user-attachments/assets/327ac0b6-7c63-47f5-965d-4c5dfb46bf9f" />
 
+
+* **Loggin Out:** Click on Admin -> Sign Out to log out - you will be prompted to confirm the log out.
+
+  <img width="391" height="178" alt="15" src="https://github.com/user-attachments/assets/57fff67d-95f1-4036-a794-d670c2d2bc69" />
 ---
 
 ## Customizing Ping & Refresh Intervals
@@ -397,25 +402,6 @@ Ping history, user credentials, and client metadata are stored in local SQLite d
 * **Forgot Admin Password:** Replace `user.db` with a fresh copy from this repository to reset credentials back to `admin` / `password`.
 * **Client Descriptions:** Back up your client metadata SQLite file via a daily `cron` job—if lost, descriptions cannot be recovered from Kea config files.
 * **Ping History:** Auto-generated on startup; if deleted, a fresh database is created automatically.
-
----
-
-## Changelog
-
-### 29 March 2026
-* Tiles and ping graphs now update dynamically via WebSockets without full-page reloads.
-* Newly leased dynamic clients automatically appear in the subnet grid; static reservation status icons automatically switch between red and green based on reachability.
-* Updated default ping frequency to 1-minute intervals over a 30-minute window, with tile state checks every 10 seconds.
-
-### 27 March 2026
-* Added remaining lease time countdowns directly onto leased client tiles.
-
-  <img width="603" height="169" alt="Remaining Lease Time" src="[https://github.com/user-attachments/assets/96c89d8a-527f-4f90-8efc-95517b0c0171](https://github.com/user-attachments/assets/96c89d8a-527f-4f90-8efc-95517b0c0171)" />
-
-### 26 March 2026
-* Added live lease file streaming under **Live Activity**.
-* Added **Sort by Live Hosts** option under **Network Segments**.
-* Renamed *Static Registration* to **Static Registration/Modification** and *Systems Administration* to **User Administration**.
 
 ---
 
