@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DHCP Guard | ISC-DHCP-SERVER WEB-UI</title>
+    <title>DHCP Guard | KEA-DHCP4 WEB-UI</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
@@ -42,7 +42,7 @@
                     <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                 </div>
                 <h2 class="text-xl font-black uppercase tracking-tight">System Access</h2>
-                <p class="text-xs text-slate-400 font-bold mt-1 tracking-widest uppercase">DHCP-GUARD</p>
+                <p class="text-xs text-slate-400 font-bold mt-1 tracking-widest uppercase">DHCP-GUARD (KEA)</p>
             </div>
             <form onsubmit="handleLogin(event)" class="space-y-4">
                 <input id="l-user" type="text" placeholder="Username" required class="w-full p-3 bg-slate-50 border rounded-xl text-sm outline-none focus:border-blue-500 font-semibold">
@@ -61,20 +61,20 @@
 
         <nav id="sidebar-nav" class="flex-1 p-3 space-y-1 overflow-y-auto hide-scroll">
 
-<div class="w-full p-2.5 flex items-center text-sm font-bold text-slate-200">
-    <svg class="w-5 h-5 mr-3 flex-shrink-0 text-orange-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-    <span>Live Activity</span>
-</div>
-<div class="pl-6 space-y-1 mb-4">
-    <button id="default-nav" onclick="switchLogStream('logs', this)" class="nav-item nav-active w-full p-2 rounded hover:bg-slate-800 text-slate-400 font-bold transition-all flex items-center text-xs">
-        <svg class="w-3.5 h-3.5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-        <span>dhcpd.log</span>
-    </button>
-    <button onclick="switchLogStream('leases', this)" class="nav-item w-full p-2 rounded hover:bg-slate-800 text-slate-400 font-bold transition-all flex items-center text-xs">
-        <svg class="w-3.5 h-3.5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
-        <span>dhcpd.leases</span>
-    </button>
-</div>
+            <div class="w-full p-2.5 flex items-center text-sm font-bold text-slate-200">
+                <svg class="w-5 h-5 mr-3 flex-shrink-0 text-orange-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                <span>Live Activity</span>
+            </div>
+            <div class="pl-6 space-y-1 mb-4">
+                <button id="default-nav" onclick="switchLogStream('logs', this)" class="nav-item nav-active w-full p-2 rounded hover:bg-slate-800 text-slate-400 font-bold transition-all flex items-center text-xs">
+                    <svg class="w-3.5 h-3.5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <span>kea-dhcp4.log</span>
+                </button>
+                <button onclick="switchLogStream('leases', this)" class="nav-item w-full p-2 rounded hover:bg-slate-800 text-slate-400 font-bold transition-all flex items-center text-xs">
+                    <svg class="w-3.5 h-3.5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+                    <span>kea-leases4.csv</span>
+                </button>
+            </div>
 
             <div class="my-4 border-t border-slate-800/50"></div>
             <div class="w-full p-2.5 flex items-center text-sm font-bold text-slate-200">
@@ -119,9 +119,9 @@
             <h1 id="view-title" class="text-sm font-black text-slate-800 uppercase tracking-widest leading-none">Live Activity</h1>
             <div class="flex items-center space-x-4">
                 <div class="flex bg-slate-100 p-1 rounded-lg space-x-1 border border-slate-200">
-                    <button onclick="controlService('start')" class="p-1.5 hover:bg-white rounded text-emerald-600 active:scale-90 transition-all"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z"/></svg></button>
-                    <button onclick="controlService('stop')" class="p-1.5 hover:bg-white rounded text-red-600 active:scale-90 transition-all"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
-                    <button onclick="controlService('restart')" class="p-1.5 hover:bg-white rounded text-blue-600 active:scale-90 transition-all"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg></button>
+                    <button onclick="controlService('start')" title="Start Kea DHCP4" class="p-1.5 hover:bg-white rounded text-emerald-600 active:scale-90 transition-all"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z"/></svg></button>
+                    <button onclick="controlService('stop')" title="Stop Kea DHCP4" class="p-1.5 hover:bg-white rounded text-red-600 active:scale-90 transition-all"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
+                    <button onclick="controlService('reload')" title="Reload Kea Config" class="p-1.5 hover:bg-white rounded text-blue-600 active:scale-90 transition-all"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg></button>
                 </div>
                 <div id="service-status-dot" class="h-2.5 w-2.5 bg-slate-300 rounded-full transition-all duration-300 shadow-sm"></div>
             </div>
@@ -188,8 +188,8 @@
                         <select id="f-target" class="w-full p-3 bg-slate-50 border rounded-xl text-sm font-bold text-slate-600"></select>
 
                         <div class="grid grid-cols-2 gap-3 mt-4">
-                            <button type="button" onclick="switchTab('logs', document.getElementById('default-nav'))" class="w-full bg-slate-100 text-slate-600 py-4 rounded-xl font-black uppercase text-xs tracking-widest hover:bg-slate-200 transition-all active:scale-95">Cancel</button>
-                            <button type="submit" class="w-full bg-blue-600 text-white py-4 rounded-xl font-black uppercase text-xs tracking-widest hover:bg-blue-700 shadow-lg transition-all active:scale-95">Commit to Config</button>
+                            <button type="button" onclick="switchLogStream('logs', document.getElementById('default-nav'))" class="w-full bg-slate-100 text-slate-600 py-4 rounded-xl font-black uppercase text-xs tracking-widest hover:bg-slate-200 transition-all active:scale-95">Cancel</button>
+                            <button type="submit" class="w-full bg-blue-600 text-white py-4 rounded-xl font-black uppercase text-xs tracking-widest hover:bg-blue-700 shadow-lg transition-all active:scale-95">Commit to Kea</button>
                         </div>
                     </form>
                 </div>
@@ -413,7 +413,7 @@
                 container.appendChild(btn);
             });
             const select = document.getElementById('f-target');
-            select.innerHTML = '<option value="main">dhcpd.conf</option>';
+            select.innerHTML = '';
             configSchema.includes.forEach(inc => select.innerHTML += `<option value="${inc}">${inc}</option>`);
 
             updateServiceStatus();
@@ -449,7 +449,6 @@
             } else { badge.className = "absolute right-3 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-slate-200"; }
         });
 
-
         function setSort(mode) {
             currentSortMode = mode;
             const activeClass = 'px-3 py-1 rounded-full bg-blue-600 text-white text-[9px] font-bold uppercase tracking-wider';
@@ -462,93 +461,97 @@
             if (activeSubnetData) loadSubnet(activeSubnetData.sub, activeSubnetData.navEl);
         }
 
-
-async function loadSubnet(sub, navEl, isBackgroundRefresh = false) {
-    const grid = document.getElementById('tile-grid');
-    
-    if (grid && !isBackgroundRefresh) {
-        grid.innerHTML = ''; 
-    }
-
-    activeSubnetData = { sub, navEl };
-    switchTab('tiles', navEl);
-    
-    const res = await fetch('/api/data');
-    const data = await res.json();
-
-    const detailsSection = document.getElementById('details-section');
-    if (detailsSection) detailsSection.classList.remove('hidden');
-
-    const startLimit = parseInt(sub.range.split(' - ')[0].split('.').pop());
-    const endLimit = parseInt(sub.range.split(' - ')[1].split('.').pop());
-
-    let filtered = data.hosts.filter(h => h.ip && h.ip.startsWith(sub.prefix) &&
-        (parseInt(h.ip.split('.').pop()) >= startLimit && parseInt(h.ip.split('.').pop()) <= endLimit));
-
-    filtered.sort((a, b) => {
-        if (currentSortMode === 'status') {
-            const statusA = a.status === 'online' ? 0 : 1;
-            const statusB = b.status === 'online' ? 0 : 1;
-            if (statusA !== statusB) return statusA - statusB;
-            const nameA = (a.name || a.hostname || "").toLowerCase();
-            const nameB = (b.name || b.hostname || "").toLowerCase();
-            return nameA.localeCompare(nameB);
-        } else if (currentSortMode === 'ip') {
-            const ipToNum = ip => ip.split('.').reduce((acc, octet) => (acc << 8) + parseInt(octet, 10), 0) >>> 0;
-            return ipToNum(a.ip) - ipToNum(b.ip);
-        } else {
-            const nameA = (a.name || a.hostname || "").toLowerCase();
-            const nameB = (b.name || b.hostname || "").toLowerCase();
-            return nameA.localeCompare(nameB);
+        function ipInCidr(ip, cidr) {
+            const ipToLong = str => str.split('.').reduce((acc, o) => (acc << 8) + parseInt(o, 10), 0) >>> 0;
+            const [net, bitsStr] = cidr.split('/');
+            const bits = parseInt(bitsStr || '24', 10);
+            const mask = bits === 0 ? 0 : (~0 << (32 - bits)) >>> 0;
+            return (ipToLong(ip) & mask) === (ipToLong(net) & mask);
         }
-    });
 
-    const fragment = document.createDocumentFragment();
+        async function loadSubnet(sub, navEl, isBackgroundRefresh = false) {
+            const grid = document.getElementById('tile-grid');
+            
+            if (grid && !isBackgroundRefresh) {
+                grid.innerHTML = ''; 
+            }
 
-    filtered.forEach((item, index) => {
-        const color = item.status === 'online' ? 'bg-emerald-500' : 'bg-red-500';
-        const div = document.createElement('div');
-        div.className = "device-tile bg-white p-4 rounded-2xl border border-slate-200 shadow-sm cursor-pointer hover:border-blue-400 hover:shadow-md transition-all";
-        div.onclick = () => updateHeroChart(item.ip, div);
-        
-        div.innerHTML = `
-            <div class="flex justify-between items-start mb-3">
-                <div class="text-[8px] font-black uppercase px-2 py-0.5 rounded shadow-sm ${item.source ? 'bg-blue-600 text-white' : 'bg-emerald-500 text-white'}">
-                    ${item.source ? 'Static' : 'DHCP'}
-                </div>
-                <div class="h-2.5 w-2.5 ${color} rounded-full shadow-sm"></div>
-            </div>
-            <h3 class="font-extrabold text-slate-800 truncate text-[11px] mb-0.5">${item.name || item.hostname || 'Unknown Device'}</h3>
-            <div class="text-lg font-black text-slate-900 tracking-tighter leading-none flex items-baseline gap-2">
-                ${item.ip}
-                ${!item.source ? `<span class="lease-countdown text-[11px] text-slate-400 font-bold tracking-normal" data-ends="${item.ends}"></span>` : ''}
-            </div>
-            <p class="text-[9px] text-slate-400 mono mt-2 opacity-70 tracking-tighter">${item.mac.toUpperCase()}</p>
-            <div class="details-footer group/footer" onclick="event.stopPropagation(); openDetails('${item.mac}', '${item.name || item.hostname || ''}')">
-                <div class="flex items-center justify-between opacity-30 hover:opacity-100 transition-opacity">
-                    <span class="text-[8px] font-black uppercase tracking-tighter">Details</span>
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                </div>
-                <div id="hover-${item.mac.replace(/:/g,'')}" class="details-tooltip group-hover/footer:visible">Loading...</div>
-            </div>`;
-        
-        fragment.appendChild(div);
-        fetchDetailsForHover(item.mac);
-        if(index === 0 && !isBackgroundRefresh) updateHeroChart(item.ip, div);
-    });
+            activeSubnetData = { sub, navEl };
+            switchTab('tiles', navEl);
+            
+            const res = await fetch('/api/data');
+            const data = await res.json();
 
-    if (grid) {
-        grid.innerHTML = '';
-        grid.appendChild(fragment);
-    }
+            const detailsSection = document.getElementById('details-section');
+            if (detailsSection) detailsSection.classList.remove('hidden');
 
-    if (typeof updateLeaseCountdowns === "function") updateLeaseCountdowns();
-}
+            let filtered = data.hosts.filter(h => h.ip && ipInCidr(h.ip, sub.network));
+
+            filtered.sort((a, b) => {
+                if (currentSortMode === 'status') {
+                    const statusA = a.status === 'online' ? 0 : 1;
+                    const statusB = b.status === 'online' ? 0 : 1;
+                    if (statusA !== statusB) return statusA - statusB;
+                    const nameA = (a.name || a.hostname || "").toLowerCase();
+                    const nameB = (b.name || b.hostname || "").toLowerCase();
+                    return nameA.localeCompare(nameB);
+                } else if (currentSortMode === 'ip') {
+                    const ipToNum = ip => ip.split('.').reduce((acc, octet) => (acc << 8) + parseInt(octet, 10), 0) >>> 0;
+                    return ipToNum(a.ip) - ipToNum(b.ip);
+                } else {
+                    const nameA = (a.name || a.hostname || "").toLowerCase();
+                    const nameB = (b.name || b.hostname || "").toLowerCase();
+                    return nameA.localeCompare(nameB);
+                }
+            });
+
+            const fragment = document.createDocumentFragment();
+
+            filtered.forEach((item, index) => {
+                const color = item.status === 'online' ? 'bg-emerald-500' : 'bg-red-500';
+                const div = document.createElement('div');
+                div.className = "device-tile bg-white p-4 rounded-2xl border border-slate-200 shadow-sm cursor-pointer hover:border-blue-400 hover:shadow-md transition-all";
+                div.onclick = () => updateHeroChart(item.ip, div);
+                
+                div.innerHTML = `
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="text-[8px] font-black uppercase px-2 py-0.5 rounded shadow-sm ${item.source ? 'bg-blue-600 text-white' : 'bg-emerald-500 text-white'}">
+                            ${item.source ? item.source.replace('.json', '') : 'DHCP'}
+                        </div>
+                        <div class="h-2.5 w-2.5 ${color} rounded-full shadow-sm"></div>
+                    </div>
+                    <h3 class="font-extrabold text-slate-800 truncate text-[11px] mb-0.5">${item.name || item.hostname || 'Unknown Device'}</h3>
+                    <div class="text-lg font-black text-slate-900 tracking-tighter leading-none flex items-baseline gap-2">
+                        ${item.ip}
+                        ${!item.source ? `<span class="lease-countdown text-[11px] text-slate-400 font-bold tracking-normal" data-ends="${item.ends}"></span>` : ''}
+                    </div>
+                    <p class="text-[9px] text-slate-400 mono mt-2 opacity-70 tracking-tighter">${item.mac.toUpperCase()}</p>
+                    <div class="details-footer group/footer" onclick="event.stopPropagation(); openDetails('${item.mac}', '${item.name || item.hostname || ''}')">
+                        <div class="flex items-center justify-between opacity-30 hover:opacity-100 transition-opacity">
+                            <span class="text-[8px] font-black uppercase tracking-tighter">Details</span>
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        </div>
+                        <div id="hover-${item.mac.replace(/:/g,'')}" class="details-tooltip group-hover/footer:visible">Loading...</div>
+                    </div>`;
+                
+                fragment.appendChild(div);
+                fetchDetailsForHover(item.mac);
+                if(index === 0 && !isBackgroundRefresh) updateHeroChart(item.ip, div);
+            });
+
+            if (grid) {
+                grid.innerHTML = '';
+                grid.appendChild(fragment);
+            }
+
+            if (typeof updateLeaseCountdowns === "function") updateLeaseCountdowns();
+        }
 
         async function fetchDetailsForHover(mac) {
             const res = await fetch(`/api/get-details/${mac}`);
             const data = await res.json();
             const tip = document.getElementById(`hover-${mac.replace(/:/g,'')}`);
+            if (!tip) return;
             if (data.description || data.admin_name || data.comments) {
                 tip.innerHTML = `<div class="font-black border-b border-white/10 pb-1 mb-1 uppercase tracking-widest text-[8px]">${data.description || 'No Description'}</div>
                                  <div class="opacity-70 text-[9px]">Admin: ${data.admin_name || 'N/A'}</div>
@@ -581,7 +584,6 @@ async function loadSubnet(sub, navEl, isBackgroundRefresh = false) {
             fetchDetailsForHover(payload.mac);
         }
 
-        // FIXED: Deletion Logic now dynamically refetches the subnet view without a full page reload
         async function deleteHost() {
             const hostname = document.getElementById('det-hostname').value;
             if(!confirm(`Are you sure you want to delete ${hostname}?`)) return;
@@ -629,91 +631,88 @@ async function loadSubnet(sub, navEl, isBackgroundRefresh = false) {
             });
         }
 
-        const wsProtocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
-
         function clearLogs() { document.getElementById('log-content').innerHTML = ''; }
         function adjustLogFont(d) { currentFontSize += d; document.getElementById('log-window').style.fontSize = currentFontSize + 'px'; }
 
-function switchLogStream(type, el) {
-    switchTab('logs', el);
-    const title = type === 'logs' ? 'LIVE ACTIVITY: dhcpd.log' : 'LIVE ACTIVITY: dhcpd.leases';
-    document.getElementById('view-title').innerText = title;
+        function switchLogStream(type, el) {
+            switchTab('logs', el);
+            const title = type === 'logs' ? 'LIVE ACTIVITY: kea-dhcp4.log' : 'LIVE ACTIVITY: kea-leases4.csv';
+            document.getElementById('view-title').innerText = title;
 
-    const container = document.getElementById('log-content');
-    const win = document.getElementById('log-window');
-
-    // --- RESTORE CACHE OR CLEAR LOGS ---
-    if (type === 'logs') {
-        container.innerHTML = logHistoryCache.join('');
-        win.scrollTop = win.scrollHeight; // Jump to bottom when opening the tab
-    } else {
-        clearLogs(); // Keep the original clear behavior for the leases tab
-    }
-
-    if (currentLogSocket) {
-        currentLogSocket.onmessage = null;
-        currentLogSocket.close();
-        currentLogSocket = null;
-    }
-
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const endpoint = (type === 'logs') ? "/ws/logs" : "/ws/leases";
-    const wsUrl = `${protocol}//${window.location.host}${endpoint}`;
-
-    currentLogSocket = new WebSocket(wsUrl);
-
-    currentLogSocket.onmessage = (e) => {
-        if (e.data === '__CLEAR_STREAM__') {
-            container.innerHTML = '';
-            return;
-        }
-
-        // --- SMART SCROLL: Check if user is near the bottom BEFORE adding new lines ---
-        const isAtBottom = win.scrollHeight - win.scrollTop <= win.clientHeight + 50;
-
-        let rawLines = e.data.split('\n');
-
-        if (rawLines.length > 0 && rawLines[rawLines.length - 1] === '') {
-            rawLines.pop();
-        }
-
-        rawLines.forEach(rawText => {
-            const line = document.createElement('div');
-            line.className = "log-line py-1.5 px-2 font-mono border-b border-white/5 whitespace-pre-wrap";
-
-            let formattedText = rawText;
+            const container = document.getElementById('log-content');
+            const win = document.getElementById('log-window');
 
             if (type === 'logs') {
-                if (rawText.includes('DHCPACK') || rawText.includes('DHCPREQUEST')) {
-                    formattedText = `<span class="text-sky-300 font-bold">${rawText}</span>`;
-                } else if (rawText.includes('DHCPDISCOVER')) {
-                    formattedText = `<span class="text-orange-300 font-bold">${rawText}</span>`;
-                } else {
-                    formattedText = `<span class="text-slate-300">${rawText}</span>`;
-                }
+                container.innerHTML = logHistoryCache.join('');
+                win.scrollTop = win.scrollHeight;
             } else {
-                formattedText = `<span class="text-emerald-400">${rawText}</span>`;
+                clearLogs();
             }
 
-            line.innerHTML = `<span class="opacity-30 mr-2">$</span>` + formattedText;
-            container.appendChild(line);
-
-            // --- CACHE THE LINE (Only for dhcpd.log) ---
-            if (type === 'logs') {
-                logHistoryCache.push(line.outerHTML);
-                if (logHistoryCache.length > 500) logHistoryCache.shift(); // Limit to 500 lines to save memory
+            if (currentLogSocket) {
+                currentLogSocket.onmessage = null;
+                currentLogSocket.close();
+                currentLogSocket = null;
             }
-        });
 
-        // --- APPLY SMART SCROLL ---
-        if (isAtBottom) {
-            win.scrollTop = win.scrollHeight;
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const endpoint = (type === 'logs') ? "/ws/logs" : "/ws/leases";
+            const wsUrl = `${protocol}//${window.location.host}${endpoint}`;
+
+            currentLogSocket = new WebSocket(wsUrl);
+
+            currentLogSocket.onmessage = (e) => {
+                if (e.data === '__CLEAR_STREAM__') {
+                    container.innerHTML = '';
+                    return;
+                }
+
+                const isAtBottom = win.scrollHeight - win.scrollTop <= win.clientHeight + 50;
+
+                let rawLines = e.data.split('\n');
+                if (rawLines.length > 0 && rawLines[rawLines.length - 1] === '') {
+                    rawLines.pop();
+                }
+
+                rawLines.forEach(rawText => {
+                    const line = document.createElement('div');
+                    line.className = "log-line py-1.5 px-2 font-mono border-b border-white/5 whitespace-pre-wrap";
+
+                    let formattedText = rawText;
+
+                    if (type === 'logs') {
+                        if (rawText.includes('DHCP4_LEASE_ALLOC') || rawText.includes('DHCP4_PACKET_SEND') || rawText.includes('DHCPACK')) {
+                            formattedText = `<span class="text-sky-300 font-bold">${rawText}</span>`;
+                        } else if (rawText.includes('DHCP4_PACKET_RECEIVED') || rawText.includes('DHCPDISCOVER')) {
+                            formattedText = `<span class="text-orange-300 font-bold">${rawText}</span>`;
+                        } else if (rawText.includes('ERROR') || rawText.includes('WARN')) {
+                            formattedText = `<span class="text-red-400 font-bold">${rawText}</span>`;
+                        } else {
+                            formattedText = `<span class="text-slate-300">${rawText}</span>`;
+                        }
+                    } else {
+                        formattedText = `<span class="text-emerald-400">${rawText}</span>`;
+                    }
+
+                    line.innerHTML = `<span class="opacity-30 mr-2">$</span>` + formattedText;
+                    container.appendChild(line);
+
+                    if (type === 'logs') {
+                        logHistoryCache.push(line.outerHTML);
+                        if (logHistoryCache.length > 500) logHistoryCache.shift();
+                    }
+                });
+
+                if (isAtBottom) {
+                    win.scrollTop = win.scrollHeight;
+                }
+            };
         }
-    };
-}
 
         async function controlService(a) { 
-            await fetch(`/api/service/${a}`, { method: 'POST' });
+            const res = await fetch(`/api/service/${a}`, { method: 'POST' });
+            const data = await res.json();
+            showToast(data.message, data.status === 'success');
             updateServiceStatus(); 
         }
 
@@ -737,168 +736,88 @@ function switchLogStream(type, el) {
             } catch (error) { showToast("Network error: Server unreachable", false); }
         }
 
-function initActiveTilesStream() {
-    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${wsProtocol}//${window.location.host}/ws/active-tiles`;
-    
-    if (tilesSocket && tilesSocket.readyState !== WebSocket.CLOSED) {
-        tilesSocket.close();
-    }
-
-    tilesSocket = new WebSocket(wsUrl);
-
-tilesSocket.onmessage = function(event) {
-        if (activeSubnetData && activeSubnetData.sub) {
-            return; 
-        }
-
-        const container = document.getElementById('tile-grid');
-        if (!container) return;
-
-        container.innerHTML = '';
-        const devices = JSON.parse(event.data);
-
-        const filterText = (document.getElementById('log-filter').value || "").toLowerCase();
-        
-        const filtered = devices.filter(d => 
-            (d.ip && d.ip.toLowerCase().includes(filterText)) || 
-            (d.hostname && d.hostname.toLowerCase().includes(filterText)) ||
-            (d.mac && d.mac.toLowerCase().includes(filterText))
-        );
-
-        filtered.sort((a, b) => {
-            if (currentSortMode === 'status') {
-                const statusA = a.status === 'online' ? 0 : 1;
-                const statusB = b.status === 'online' ? 0 : 1;
-                if (statusA !== statusB) return statusA - statusB;
-                const nameA = (a.name || a.hostname || "").toLowerCase();
-                const nameB = (b.name || b.hostname || "").toLowerCase();
-                return nameA.localeCompare(nameB);
-            } else if (currentSortMode === 'ip') {
-                const ipToNum = ip => ip.split('.').reduce((acc, octet) => (acc << 8) + parseInt(octet, 10), 0) >>> 0;
-                return ipToNum(a.ip) - ipToNum(b.ip);
-            } else {
-                const nameA = (a.name || a.hostname || "").toLowerCase();
-                const nameB = (b.name || b.hostname || "").toLowerCase();
-                return nameA.localeCompare(nameB);
-            }
-        });
-
-        container.innerHTML = '';
-        filtered.forEach((device) => {
-            const tile = document.createElement('div');
-            tile.className = "device-tile bg-white border border-slate-200 p-4 rounded-2xl shadow-sm hover:shadow-md cursor-pointer flex flex-col gap-1 relative overflow-hidden group";
+        function updateLeaseCountdowns() {
+            const elements = document.querySelectorAll('.lease-countdown');
             
-            tile.innerHTML = `
-                <div class="flex justify-between items-start mb-2 z-10 relative">
-                    <div class="text-xs font-bold text-slate-500 uppercase tracking-wider">DHCP</div>
-                    <div class="w-2 h-2 rounded-full ${device.status === 'online' ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse' : 'bg-slate-300'}"></div>
-                </div>
-                <div class="text-blue-600 font-black text-lg mt-1 z-10 relative flex items-baseline gap-2">
-                    ${device.ip}
-                    ${device.ends ? `<span class="lease-countdown" data-ends="${device.ends}"></span>` : ''}
-                </div>
-                <div class="text-slate-700 font-black truncate z-10 relative">${device.hostname || 'no-hostname'}</div>
-                <div class="text-slate-400 text-[10px] font-bold font-mono z-10 relative">${device.mac.toUpperCase()}</div>
-            `;
-            
-            tile.onclick = () => updateHeroChart(device.ip, tile);
-            container.appendChild(tile);
-        });
+            elements.forEach(el => {
+                const endsUTC = el.getAttribute('data-ends');
+                
+                if (!endsUTC || endsUTC === "null" || endsUTC === "undefined") {
+                    el.innerText = "(No End Time)";
+                    el.className = "lease-countdown text-[11px] text-red-500 font-bold tracking-normal ml-2";
+                    return;
+                }
+                
+                const isoString = endsUTC.replace(/\//g, '-').replace(' ', 'T') + 'Z';
+                const endsDate = new Date(isoString);
+                const diffMs = endsDate - new Date(); 
 
-        if (typeof updateLeaseCountdowns === "function") {
-            updateLeaseCountdowns();
-        }
-    };
+                if (isNaN(diffMs)) {
+                    el.innerText = "(Parse Error)";
+                    el.className = "lease-countdown text-[11px] text-red-500 font-bold tracking-normal ml-2";
+                    return; 
+                }
 
-    tilesSocket.onerror = function(error) {
-        console.error("Tiles WebSocket Error:", error);
-    };
-}
-
-function updateLeaseCountdowns() {
-    const elements = document.querySelectorAll('.lease-countdown');
-    
-    elements.forEach(el => {
-        const endsUTC = el.getAttribute('data-ends');
-        
-        if (!endsUTC || endsUTC === "null" || endsUTC === "undefined") {
-            el.innerText = "(No End Time)";
-            el.className = "lease-countdown text-[11px] text-red-500 font-bold tracking-normal ml-2";
-            return;
-        }
-        
-        const isoString = endsUTC.replace(/\//g, '-').replace(' ', 'T') + 'Z';
-        const endsDate = new Date(isoString);
-        const diffMs = endsDate - new Date(); 
-
-        if (isNaN(diffMs)) {
-            el.innerText = "(Parse Error)";
-            el.className = "lease-countdown text-[11px] text-red-500 font-bold tracking-normal ml-2";
-            return; 
-        }
-
-        if (diffMs > 0) {
-            const diffMins = Math.floor(diffMs / 60000);
-            if (diffMins > 1440) {
-                el.innerText = `(${Math.floor(diffMins / 1440)}d left)`;
-            } else if (diffMins > 60) {
-                el.innerText = `(${Math.floor(diffMins / 60)}h ${diffMins % 60}m left)`;
-            } else {
-                el.innerText = `(${diffMins}m left)`;
-            }
-            el.className = "lease-countdown text-[11px] text-emerald-500 font-black tracking-normal ml-2";
-        } else {
-            el.innerText = `(Expired)`;
-            el.className = "lease-countdown text-[11px] text-orange-500 font-bold tracking-normal ml-2";
-        }
-    });
-}
-
-updateLeaseCountdowns();
-setInterval(updateLeaseCountdowns, 10000);
-
-window.onload = async () => {
-    if (localStorage.getItem('dhcp_auth') === 'true') {
-        document.getElementById('login-overlay').classList.add('hidden');
-        await init();
-        const defaultBtn = document.getElementById('default-nav');
-        if (defaultBtn) switchLogStream('logs', defaultBtn);
-    }
-};
-
-setInterval(async () => {
-    const viewTiles = document.getElementById('view-tiles');
-    
-    if (!viewTiles.classList.contains('hidden') && activeSubnetData) {
-        const currentIp = document.getElementById('hero-graph-ip').innerText;
-        
-        const originalUpdate = updateHeroChart;
-        updateHeroChart = function() {}; 
-        
-        await loadSubnet(activeSubnetData.sub, activeSubnetData.navEl, true);
-        
-        updateHeroChart = originalUpdate;
-        
-        if (currentIp && currentIp !== 'Select Device') {
-            document.querySelectorAll('.device-tile').forEach(tile => {
-                if (tile.innerText.includes(currentIp)) {
-                    tile.classList.add('tile-active');
+                if (diffMs > 0) {
+                    const diffMins = Math.floor(diffMs / 60000);
+                    if (diffMins > 1440) {
+                        el.innerText = `(${Math.floor(diffMins / 1440)}d left)`;
+                    } else if (diffMins > 60) {
+                        el.innerText = `(${Math.floor(diffMins / 60)}h ${diffMins % 60}m left)`;
+                    } else {
+                        el.innerText = `(${diffMins}m left)`;
+                    }
+                    el.className = "lease-countdown text-[11px] text-emerald-500 font-black tracking-normal ml-2";
+                } else {
+                    el.innerText = `(Expired)`;
+                    el.className = "lease-countdown text-[11px] text-orange-500 font-bold tracking-normal ml-2";
                 }
             });
         }
-    }
-}, 10000);
 
-setInterval(() => {
-    const currentIp = document.getElementById('hero-graph-ip').innerText;
-    
-    if (currentIp && currentIp !== 'Select Device') {
-        const activeTile = document.querySelector('.device-tile.tile-active');
-        updateHeroChart(currentIp, activeTile);
-    }
-}, 60000); // Update graph every minute
+        updateLeaseCountdowns();
+        setInterval(updateLeaseCountdowns, 10000);
 
+        window.onload = async () => {
+            if (localStorage.getItem('dhcp_auth') === 'true') {
+                document.getElementById('login-overlay').classList.add('hidden');
+                await init();
+                const defaultBtn = document.getElementById('default-nav');
+                if (defaultBtn) switchLogStream('logs', defaultBtn);
+            }
+        };
+
+        setInterval(async () => {
+            const viewTiles = document.getElementById('view-tiles');
+            
+            if (!viewTiles.classList.contains('hidden') && activeSubnetData) {
+                const currentIp = document.getElementById('hero-graph-ip').innerText;
+                
+                const originalUpdate = updateHeroChart;
+                updateHeroChart = function() {}; 
+                
+                await loadSubnet(activeSubnetData.sub, activeSubnetData.navEl, true);
+                
+                updateHeroChart = originalUpdate;
+                
+                if (currentIp && currentIp !== 'Select Device') {
+                    document.querySelectorAll('.device-tile').forEach(tile => {
+                        if (tile.innerText.includes(currentIp)) {
+                            tile.classList.add('tile-active');
+                        }
+                    });
+                }
+            }
+        }, 10000);
+
+        setInterval(() => {
+            const currentIp = document.getElementById('hero-graph-ip').innerText;
+            
+            if (currentIp && currentIp !== 'Select Device') {
+                const activeTile = document.querySelector('.device-tile.tile-active');
+                updateHeroChart(currentIp, activeTile);
+            }
+        }, 60000);
     </script>
 </body>
 </html>

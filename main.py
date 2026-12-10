@@ -1,40 +1,45 @@
 import re
 import os
 import glob
+import json
+import csv
 import asyncio
 import httpx
-import sqlite3
 import aiosqlite
 import subprocess
-from datetime import datetime, timedelta
-from contextlib import asynccontextmanager # Added for lifespan
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Response
+from datetime import datetime, timedelta, timezone
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, WebSocket, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from fastapi.staticfiles import StaticFiles
 from passlib.context import CryptContext
 
-# --- CONFIGURATION ---
-MAIN_CONF = "/etc/dhcp/dhcpd.conf"
-POOL_DIR = "/etc/dhcp/dhcpd-pools"
-LOG_FILE = "/var/log/dhcpd.log"
-LEASES_FILE = "/var/lib/dhcp/dhcpd.leases"
+# --- CONFIGURATION (KEA DHCP4) ---
+MAIN_CONF = "/etc/kea/kea-dhcp4.conf"
+POOL_DIR = "/etc/kea/dhcpd-pools"
+LOG_FILE = "/var/log/kea/kea-dhcp4.log"
+LEASES_FILE = "/var/lib/kea/kea-leases4.csv"
+KEA_SERVICE = "kea-dhcp4-server"
+
+# Kea Control Agent API
+KEA_AGENT_URL = "http://127.0.0.1:8001"
+KEA_API_USER = "kea-api"
+KEA_API_PASS = "twsmnr11"
+
+# SQLite Databases
 DB_PATH = "/opt/dhcp-guard/ping_history.db"
 DETAILS_DB = "/opt/dhcp-guard/device_details.db"
 USERS_DB = "/opt/dhcp-guard/users.db"
 
-# Password Hashing
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 reported_macs = set()
 
-# --- LIFESPAN HANDLER (Replaces on_event) ---
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup logic
     await init_db()
     asyncio.create_task(ping_scheduler())
     yield
-    # Shutdown logic (if any) can go here
 
 app = FastAPI(lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_credentials=True)
@@ -55,6 +60,32 @@ class UserLogin(BaseModel):
     username: str
     password: str
 
+# --- KEA CONTROL AGENT HELPER ---
+async def kea_command(command: str, service: list = None, arguments: dict = None):
+    payload = {"command": command}
+    if service:
+        payload["service"] = service
+    if arguments:
+        payload["arguments"] = arguments
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.post(
+                KEA_AGENT_URL,
+                json=payload,
+                auth=(KEA_API_USER, KEA_API_PASS)
+            )
+            return resp.json()
+    except Exception as e:
+        return [{"result": 1, "text": str(e)}]
+
+async def reload_kea_config():
+    res = await kea_command("config-reload", service=["dhcp4"])
+    if isinstance(res, list) and len(res) > 0 and res[0].get("result") == 0:
+        return True
+    # Fallback to systemctl if control socket path differs or agent is stopped
+    os.system(f"sudo systemctl restart {KEA_SERVICE}")
+    return True
+
 # --- DATABASE & PING LOGIC ---
 async def init_db():
     async with aiosqlite.connect(DB_PATH) as db:
@@ -67,7 +98,6 @@ async def init_db():
     async with aiosqlite.connect(USERS_DB) as db:
         await db.execute('''CREATE TABLE IF NOT EXISTS users
                           (username TEXT PRIMARY KEY, password TEXT, is_admin INTEGER)''')
-        # Create default admin if table is empty
         cursor = await db.execute("SELECT COUNT(*) FROM users")
         row = await cursor.fetchone()
         if row and row[0] == 0:
@@ -93,7 +123,11 @@ async def ping_ip_full(ip):
 
 async def ping_scheduler():
     while True:
-        all_hosts = parse_dhcp_configs(MAIN_CONF) + get_live_leases()
+        static_hosts = parse_kea_configs(MAIN_CONF)
+        static_macs = {h['mac'].lower() for h in static_hosts}
+        dynamic_leases = [l for l in get_live_leases() if l['mac'].lower() not in static_macs]
+        all_hosts = static_hosts + dynamic_leases
+
         ips = list(set(h['ip'] for h in all_hosts if 'ip' in h))
         async with aiosqlite.connect(DB_PATH) as db:
             for ip in ips:
@@ -102,192 +136,223 @@ async def ping_scheduler():
                     await db.execute("INSERT INTO pings VALUES (?, ?, ?)", (ip, latency, datetime.now()))
             await db.execute("DELETE FROM pings WHERE timestamp < ?", (datetime.now() - timedelta(hours=24),))
             await db.commit()
-        await asyncio.sleep(60) #ping every minute
+        await asyncio.sleep(60)
 
-# --- DHCP PARSING & VALIDATION HELPERS ---
+# --- KEA JSON PARSING & FILE MANIPULATION ---
+def strip_kea_comments(text: str) -> str:
+    """Removes // and /* */ comments while preserving strings (e.g., URLs)."""
+    pattern = r'("[^"\\]*(?:\\.[^"\\]*)*")|(/\*[\s\S]*?\*/|//[^\r\n]*)'
+    return re.sub(pattern, lambda m: m.group(1) if m.group(1) else "", text)
+
+def parse_json_fragment(content: str) -> list:
+    """Parses a Kea JSON include file (comma-separated objects without outer brackets)."""
+    cleaned = strip_kea_comments(content).strip()
+    if not cleaned:
+        return []
+    # Remove trailing comma if present before wrapping in []
+    cleaned = re.sub(r',\s*$', '', cleaned)
+    try:
+        data = json.loads(f"[{cleaned}]")
+        return data if isinstance(data, list) else []
+    except Exception as e:
+        print(f"JSON Fragment Parse Error: {e}")
+        return []
+
 def get_all_config_files():
     files = [MAIN_CONF]
     if os.path.exists(POOL_DIR):
-        files.extend(glob.glob(os.path.join(POOL_DIR, "*.conf")))
+        files.extend(glob.glob(os.path.join(POOL_DIR, "*.json")))
     return list(set(files))
 
-def scan_for_conflicts(hostname, mac, ip):
-    mac = mac.lower()
-    for file_path in get_all_config_files():
-        if not os.path.exists(file_path): continue
-        try:
-            with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
-                content = f.read()
-                clean_content = re.sub(r'#.*', '', content)
-                
-                blocks = re.findall(r'host\s+(["\']?[^\s\{]+["\']?)\s*\{([^}]+)\}', clean_content, re.IGNORECASE)
-                for name, block_data in blocks:
-                    clean_name = name.strip('"\'')
-                    
-                    # Loosened extraction to handle single-line setups seamlessly
-                    mac_match = re.search(r'hardware\s+ethernet\s+([0-9a-fA-F:]+)', block_data, re.IGNORECASE)
-                    ip_match = re.search(r'fixed-address\s+([0-9.]+)', block_data, re.IGNORECASE)
-                    
-                    h_mac = mac_match.group(1).lower() if mac_match else ""
-                    h_ip = ip_match.group(1) if ip_match else ""
-                    
-                    if clean_name == hostname: return True, file_path, "HOSTNAME", clean_name
-                    if h_mac == mac: return True, file_path, "MAC", h_mac
-                    if h_ip == ip: return True, file_path, "IP", h_ip
-        except Exception as e:
-            print(f"Error scanning conflicts in {file_path}: {e}")
-    return False, None, None, None
-
-def parse_dhcp_configs(main_path):
+def parse_kea_configs(main_path):
     hosts = []
     files_to_read = [main_path]
     processed_files = set()
+
     while files_to_read:
         current_file = files_to_read.pop()
-        if current_file in processed_files or not os.path.exists(current_file): continue
+        if current_file in processed_files or not os.path.exists(current_file):
+            continue
         try:
             with open(current_file, 'r', encoding='utf-8', errors='ignore') as f:
-                content = f.read()
-                clean_content = re.sub(r'#.*', '', content)
-                
-                includes = re.findall(r'include\s+"?([^";]+)"?;', clean_content)
+                raw_content = f.read()
+
+            if current_file == main_path:
+                # Find <?include "/path/to/file.json" ?>
+                includes = re.findall(r'<\?include\s+"([^"]+)"\s*\?>', raw_content)
                 for inc in includes:
-                    if "*" in inc: files_to_read.extend(glob.glob(inc))
-                    else: files_to_read.append(inc)
-                
-                blocks = re.findall(r'host\s+(["\']?[^\s\{]+["\']?)\s*\{([^}]+)\}', clean_content, re.IGNORECASE)
-                for name, block_data in blocks:
-                    clean_name = name.strip('"\'')
-                    
-                    mac_match = re.search(r'hardware\s+ethernet\s+([0-9a-fA-F:]+)', block_data, re.IGNORECASE)
-                    ip_match = re.search(r'fixed-address\s+([0-9.]+)', block_data, re.IGNORECASE)
-                    
-                    if mac_match and ip_match:
+                    if "*" in inc:
+                        files_to_read.extend(glob.glob(inc))
+                    else:
+                        files_to_read.append(inc)
+
+                # Replace <?include ... ?> with dummy objects so main config parses as valid JSON
+                sanitized = re.sub(r'<\?include\s+"[^"]+"\s*\?>', '{}', raw_content)
+                sanitized = strip_kea_comments(sanitized)
+                sanitized = re.sub(r',(\s*[}\]])', r'\1', sanitized)
+                data = json.loads(sanitized)
+                dhcp4 = data.get("Dhcp4", {})
+
+                # Check global reservations in main file
+                for res in dhcp4.get("reservations", []):
+                    if "hostname" in res and "hw-address" in res and "ip-address" in res:
                         hosts.append({
-                            "name": clean_name, 
-                            "mac": mac_match.group(1).lower(), 
-                            "ip": ip_match.group(1), 
+                            "name": res["hostname"],
+                            "mac": res["hw-address"].lower(),
+                            "ip": res["ip-address"],
                             "source": os.path.basename(current_file)
                         })
-        except Exception as e: 
+                # Check subnet-level reservations if any exist
+                for sn in dhcp4.get("shared-networks", []):
+                    for sub in sn.get("subnet4", []):
+                        for res in sub.get("reservations", []):
+                            if "hostname" in res and "hw-address" in res and "ip-address" in res:
+                                hosts.append({
+                                    "name": res["hostname"],
+                                    "mac": res["hw-address"].lower(),
+                                    "ip": res["ip-address"],
+                                    "source": os.path.basename(current_file)
+                                })
+            else:
+                # Included JSON fragment file (e.g., mobile.json)
+                items = parse_json_fragment(raw_content)
+                for res in items:
+                    if isinstance(res, dict) and "hostname" in res and "hw-address" in res and "ip-address" in res:
+                        hosts.append({
+                            "name": res["hostname"],
+                            "mac": res["hw-address"].lower(),
+                            "ip": res["ip-address"],
+                            "source": os.path.basename(current_file)
+                        })
+        except Exception as e:
             print(f"Error parsing {current_file}: {e}")
-            
+
         processed_files.add(current_file)
-        
+
     return hosts
 
-def get_live_leases():
-    active_by_mac = {}
-    if not os.path.exists(LEASES_FILE): return []
-    try:
-        with open(LEASES_FILE, "r") as f:
-            blocks = re.findall(r"lease (\d+\.\d+\.\d+\.\d+) \{(.*?)\}", f.read(), re.DOTALL)
-            for ip, details in blocks:
-                state_m = re.search(r"binding state (.*?);", details)
-                mac_m = re.search(r"hardware ethernet ([:a-f0-9]+);", details)
-                host_m = re.search(r'client-hostname "(.*?)";', details)
-                ends_m = re.search(r"ends \d+ (\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2});", details)
-                
-                # We now process ALL blocks with a MAC address
-                if mac_m and state_m:
-                    mac = mac_m.group(1).lower()
-                    
-                    if state_m.group(1) == "active":
-                        # If active, add/update the device in our list
-                        active_by_mac[mac] = {
-                            "ip": ip, 
-                            "mac": mac, 
-                            "hostname": host_m.group(1) if host_m else "Dynamic Device",
-                            "ends": ends_m.group(1) if ends_m else None
-                        }
-                    elif mac in active_by_mac:
-                        # If the newest block says free/abandoned/expired, delete it from our active list!
-                        del active_by_mac[mac]
-    except: pass
-    
-    return list(active_by_mac.values())
+def scan_for_conflicts(hostname, mac, ip):
+    mac = mac.lower()
+    for host in parse_kea_configs(MAIN_CONF):
+        file_path = MAIN_CONF if host["source"] == os.path.basename(MAIN_CONF) else os.path.join(POOL_DIR, host["source"])
+        if host["name"].lower() == hostname.lower():
+            return True, file_path, "HOSTNAME", host["name"]
+        if host["mac"].lower() == mac:
+            return True, file_path, "MAC", host["mac"]
+        if host["ip"] == ip:
+            return True, file_path, "IP", host["ip"]
+    return False, None, None, None
 
-def get_active_leases(filepath):
-    """Parses the dhcpd.leases file and returns active leases, deduplicated by MAC."""
-    active_by_mac = {}
-    current_ip = None
-    current_lease = {}
-
-    try:
-        with open(filepath, 'r') as f:
-            for line in f:
-                line = line.strip()
-                if line.startswith("lease "):
-                    current_ip = line.split()[1]
-                    current_lease = {
-                        "ip": current_ip, 
-                        "state": "unknown", 
-                        "mac": "", 
-                        "hostname": "Unknown Device", 
-                        "ends": None
-                    }
-                elif line.startswith("binding state "):
-                    current_lease["state"] = line.split()[2].strip(";")
-                elif line.startswith("hardware ethernet "):
-                    current_lease["mac"] = line.split()[2].strip(";")
-                elif line.startswith("client-hostname "):
-                    parts = line.split(maxsplit=1)
-                    if len(parts) > 1:
-                        current_lease["hostname"] = parts[1].strip('";')
-                elif line.startswith("ends "): 
-                    parts = line.split()
-                    if len(parts) >= 4:
-                        current_lease["ends"] = f"{parts[2]} {parts[3].strip(';')}"
-                elif line == "}":
-                    if current_ip and current_lease.get("mac"):
-                        active_by_mac[current_lease["mac"]] = current_lease.copy()
-                        current_ip = None
-    except FileNotFoundError:
-        pass
-
-    return [lease for lease in active_by_mac.values() if lease["state"] == "active"]
-
-def modify_host_block(content: str, hostname: str, new_block: str = None) -> tuple[str, bool]:
+def modify_kea_json_block(content: str, hostname: str, new_obj_dict: dict = None) -> tuple[str, bool]:
     """
-    Safely removes or replaces a host block by parsing { and } line-by-line.
-    It ignores braces found inside # comments, preventing syntax corruption.
+    Safely finds and removes or replaces a JSON reservation object in a Kea fragment file
+    by tracking { and } depth while preserving header comments and formatting.
     """
     lines = content.split('\n')
-    new_lines = []
-    in_target = False
-    brace_count = 0
-    found = False
-    
-    # Matches the start of the block: (spaces) host (hostname) {
-    start_regex = re.compile(r'^[ \t]*host\s+(["\']?' + re.escape(hostname) + r'["\']?)\s*\{', re.IGNORECASE)
-    
+    blocks = []
+    header_lines = []
+    current_block = []
+    brace_depth = 0
+    in_string = False
+    escape = False
+    started_blocks = False
+
     for line in lines:
-        if not in_target:
-            if not line.lstrip().startswith('#') and start_regex.search(line):
-                in_target = True
-                found = True
-                code_part = line.split('#')[0]
-                brace_count += code_part.count('{')
-                brace_count -= code_part.count('}')
-                
-                if brace_count <= 0:
-                    in_target = False
-                    if new_block:
-                        new_lines.append(new_block)
-            else:
-                new_lines.append(line)
+        stripped = line.strip()
+        if not started_blocks and (stripped.startswith('//') or stripped == ''):
+            header_lines.append(line)
+            continue
+
+        started_blocks = True
+        current_block.append(line)
+
+        # Count braces outside strings & comments
+        i = 0
+        while i < len(line):
+            ch = line[i]
+            if escape:
+                escape = False
+            elif ch == '\\' and in_string:
+                escape = True
+            elif ch == '"':
+                in_string = not in_string
+            elif not in_string:
+                if ch == '/' and i + 1 < len(line) and line[i + 1] == '/':
+                    break
+                elif ch == '{':
+                    brace_depth += 1
+                elif ch == '}':
+                    brace_depth -= 1
+            i += 1
+
+        if brace_depth == 0 and any('{' in l for l in current_block):
+            blocks.append('\n'.join(current_block))
+            current_block = []
+
+    found = False
+    updated_blocks = []
+
+    for blk in blocks:
+        # Check if this block matches the target hostname
+        match = re.search(r'"hostname"\s*:\s*"([^"]+)"', blk, re.IGNORECASE)
+        if match and match.group(1).lower() == hostname.lower():
+            found = True
+            if new_obj_dict:
+                formatted = json.dumps(new_obj_dict, indent=4)
+                indented = '\n'.join('  ' + l for l in formatted.split('\n'))
+                updated_blocks.append(indented)
         else:
-            code_part = line.split('#')[0]
-            brace_count += code_part.count('{')
-            brace_count -= code_part.count('}')
-            
-            if brace_count <= 0:
-                in_target = False
-                if new_block:
-                    new_lines.append(new_block.strip("\n"))
-                    new_block = None 
-                    
-    return '\n'.join(new_lines), found
+            # Strip trailing comma from existing block; we'll re-join cleanly with ",\n"
+            clean_blk = re.sub(r',\s*$', '', blk.rstrip())
+            updated_blocks.append(clean_blk)
+
+    if not found:
+        return content, False
+
+    out = '\n'.join(header_lines)
+    if out and not out.endswith('\n'):
+        out += '\n'
+    if updated_blocks:
+        out += ',\n'.join(updated_blocks) + '\n'
+    return out, True
+
+def get_live_leases():
+    """Parses Kea CSV lease file (/var/lib/kea/kea-leases4.csv)."""
+    active_by_mac = {}
+    if not os.path.exists(LEASES_FILE):
+        return []
+    try:
+        with open(LEASES_FILE, "r", encoding="utf-8", errors="ignore") as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                ip = row.get("address", "").strip()
+                mac = row.get("hwaddr", "").strip().lower()
+                state = row.get("state", "0").strip()
+                hostname = row.get("hostname", "").strip() or "Dynamic Device"
+                expire_ts = row.get("expire", "").strip()
+
+                if not ip or not mac:
+                    continue
+
+                # Kea state: 0 = default/active, 1 = declined, 2 = expired-reclaimed
+                if state == "0":
+                    ends_str = None
+                    if expire_ts.isdigit():
+                        dt = datetime.fromtimestamp(int(expire_ts), tz=timezone.utc)
+                        ends_str = dt.strftime("%Y/%m/%d %H:%M:%S")
+                    active_by_mac[mac] = {
+                        "ip": ip,
+                        "mac": mac,
+                        "hostname": hostname,
+                        "state": "active",
+                        "ends": ends_str
+                    }
+                elif mac in active_by_mac:
+                    del active_by_mac[mac]
+    except Exception as e:
+        print(f"Error reading Kea leases CSV: {e}")
+
+    return list(active_by_mac.values())
 
 # --- AUTHENTICATION ROUTES ---
 @app.post("/api/login")
@@ -328,41 +393,60 @@ async def update_password(user: UserLogin):
 # --- STANDARD ROUTES ---
 @app.get("/api/hostnames")
 async def get_all_hostnames():
-    hostnames = set()
-    for file_path in get_all_config_files():
-        if not os.path.exists(file_path): continue
-        try:
-            with open(file_path, 'r') as f:
-                content = f.read()
-                found = re.findall(r'host\s+([^\s\{]+)\s*\{', content, re.IGNORECASE)
-                for name in found: hostnames.add(name)
-        except: pass
-    return sorted(list(hostnames))
+    hosts = parse_kea_configs(MAIN_CONF)
+    return sorted(list(set(h["name"] for h in hosts)))
 
 @app.get("/api/config-schema")
 async def get_config_schema():
-    if not os.path.exists(MAIN_CONF): return {"subnets": [], "includes": []}
-    temp_path = f"/tmp/dhcp-guard-{os.getpid()}.tmp"
-    active_includes = []
+    if not os.path.exists(MAIN_CONF):
+        return {"subnets": [], "includes": []}
     subnets = []
+    active_includes = []
     try:
-        with open(temp_path, "w") as tmp_file:
-            subprocess.run(["grep", "-v", "#", MAIN_CONF], stdout=tmp_file)
-        if os.path.exists(temp_path):
-            with open(temp_path, "r") as f:
-                content = f.read()
-                subnet_matches = re.findall(r"subnet\s+(\d+\.\d+\.\d+\.\d+)\s+netmask\s+(\d+\.\d+\.\d+\.\d+)\s*\{.*?range\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+);", content, re.DOTALL)
-                for net, mask, start, end in subnet_matches:
-                    subnets.append({"network": net, "range": f"{start} - {end}", "prefix": ".".join(start.split('.')[:3]) + "."})
-                raw_includes = re.findall(r'include\s+"/etc/dhcp/dhcpd-pools/([^"]+)";', content)
-                active_includes = sorted(list(set(inc for inc in raw_includes if inc.endswith('.conf'))))
-    finally:
-        if os.path.exists(temp_path): os.remove(temp_path)
+        with open(MAIN_CONF, "r", encoding="utf-8", errors="ignore") as f:
+            raw_content = f.read()
+
+        # Extract JSON include files
+        raw_inc = re.findall(r'<\?include\s+"/etc/kea/dhcpd-pools/([^"]+)"\s*\?>', raw_content)
+        active_includes = sorted(list(set(inc for inc in raw_inc if inc.endswith('.json'))))
+
+        # Parse Kea JSON for subnets and pools
+        sanitized = re.sub(r'<\?include\s+"[^"]+"\s*\?>', '{}', raw_content)
+        sanitized = strip_kea_comments(sanitized)
+        sanitized = re.sub(r',(\s*[}\]])', r'\1', sanitized)
+        data = json.loads(sanitized)
+        dhcp4 = data.get("Dhcp4", {})
+
+        all_subnet_objs = list(dhcp4.get("subnet4", []))
+        for sn in dhcp4.get("shared-networks", []):
+            all_subnet_objs.extend(sn.get("subnet4", []))
+
+        for sub in all_subnet_objs:
+            cidr = sub.get("subnet", "")
+            net_ip = cidr.split('/')[0] if '/' in cidr else cidr
+            prefix = ".".join(net_ip.split('.')[:3]) + "."
+            pools = sub.get("pools", [])
+            if pools:
+                pool_range = pools[0].get("pool", "")
+            else:
+                pool_range = f"{prefix}1 - {prefix}254"
+            subnets.append({
+                "network": cidr,
+                "range": pool_range,
+                "prefix": prefix
+            })
+    except Exception as e:
+        print(f"Schema parse error: {e}")
+
     return {"subnets": subnets, "includes": active_includes}
 
 @app.get("/api/data")
 async def get_data():
-    all_hosts = parse_dhcp_configs(MAIN_CONF) + get_live_leases()
+    static_hosts = parse_kea_configs(MAIN_CONF)
+    static_macs = {h['mac'].lower() for h in static_hosts}
+    dynamic_leases = [l for l in get_live_leases() if l['mac'].lower() not in static_macs]
+    all_hosts = static_hosts + dynamic_leases
+
     ips = [h['ip'] for h in all_hosts]
     results = await asyncio.gather(*(ping_ip_full(ip) for ip in ips))
     for i, (online, _) in enumerate(results):
@@ -372,7 +456,7 @@ async def get_data():
 @app.get("/api/ping-history/{ip}")
 async def get_ping_history(ip: str):
     async with aiosqlite.connect(DB_PATH) as db:
-        cursor = await db.execute("SELECT latency, timestamp FROM pings WHERE ip = ? AND timestamp > ? ORDER BY timestamp ASC", (ip, datetime.now() - timedelta(minutes=30))) # Show 30 mins of history only
+        cursor = await db.execute("SELECT latency, timestamp FROM pings WHERE ip = ? AND timestamp > ? ORDER BY timestamp ASC", (ip, datetime.now() - timedelta(minutes=30)))
         rows = await cursor.fetchall()
         return [{"y": r[0], "x": r[1]} for r in rows]
 
@@ -396,16 +480,21 @@ async def save_details(det: DeviceDetails):
 
 @app.post("/api/service/{action}")
 async def service_control(action: str):
-    if action not in ["start", "stop", "restart"]: return {"status": "error", "message": "Invalid action"}
+    if action not in ["start", "stop", "restart", "reload"]:
+        return {"status": "error", "message": "Invalid action"}
     try:
-        os.system(f"sudo systemctl {action} isc-dhcp-server")
-        return {"status": "success", "message": f"DHCP service {action}ed"}
-    except Exception as e: return {"status": "error", "message": str(e)}
+        if action == "reload":
+            await reload_kea_config()
+            return {"status": "success", "message": "Kea DHCP4 config reloaded"}
+        os.system(f"sudo systemctl {action} {KEA_SERVICE}")
+        return {"status": "success", "message": f"Kea DHCP4 service {action}ed"}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
 
 @app.get("/api/service/status")
 async def get_service_status():
     try:
-        result = subprocess.run(["systemctl", "is-active", "isc-dhcp-server"], capture_output=True, text=True)
+        result = subprocess.run(["systemctl", "is-active", KEA_SERVICE], capture_output=True, text=True)
         is_active = result.stdout.strip() == "active"
         return {"active": is_active}
     except:
@@ -415,69 +504,89 @@ async def get_service_status():
 async def add_host(res: NewReservation):
     ip_pattern = r"^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$"
     mac_pattern = r"^([0-9a-fA-F]{2}[:-]){5}([0-9a-fA-F]{2})$"
-    if not re.match(ip_pattern, res.ip) or any(int(o)>255 for o in res.ip.split('.')):
+    if not re.match(ip_pattern, res.ip) or any(int(o) > 255 for o in res.ip.split('.')):
         return {"status": "error", "message": "Invalid IP Address format or range"}
     if not re.match(mac_pattern, res.mac):
         return {"status": "error", "message": "Invalid MAC Address format"}
 
     exists, source_path, m_type, m_val = scan_for_conflicts(res.hostname, res.mac, res.ip)
-    target_path = MAIN_CONF if res.target == "main" else os.path.join(POOL_DIR, res.target)
+    target_path = os.path.join(POOL_DIR, res.target)
 
-    # The new block we want to write
-    block = f"\nhost {res.hostname} {{\n  hardware ethernet {res.mac.lower()};\n  fixed-address {res.ip};\n}}"
+    new_reservation = {
+        "hostname": res.hostname,
+        "hw-address": res.mac.lower(),
+        "ip-address": res.ip
+    }
 
     if exists:
         source_name = os.path.basename(source_path)
-        if source_name != (res.target if res.target=="main" else res.target):
+        if source_name != res.target:
             return {"status": "error", "message": f"CONFLICT: {m_type} ({m_val}) exists in {source_name}"}
 
         with open(source_path, 'r', encoding='utf-8', errors='ignore') as f:
             content = f.read()
-            
-        # Use our safe parser to replace the old block with the new block
-        new_content, found = modify_host_block(content, res.hostname, new_block=block)
-        
+
+        new_content, found = modify_kea_json_block(content, res.hostname, new_obj_dict=new_reservation)
         if found:
             with open(source_path, 'w', encoding='utf-8') as f:
                 f.write(new_content)
-            os.system("sudo systemctl restart isc-dhcp-server")
+            await reload_kea_config()
             return {"status": "success", "message": f"Updated {res.hostname} in {source_name}"}
         else:
             return {"status": "error", "message": f"CONFLICT: {m_type} ({m_val}) already exists in {source_name}"}
 
-    # If it's a completely new host, append it to the bottom
-    with open(target_path, "a", encoding='utf-8') as f: 
-        f.write(f"{block}\n")
-    os.system("sudo systemctl restart isc-dhcp-server")
+    # Append new reservation to the JSON fragment file
+    if not os.path.exists(target_path):
+        return {"status": "error", "message": f"Target file {res.target} not found"}
+
+    with open(target_path, "r", encoding='utf-8', errors='ignore') as f:
+        existing_content = f.read().rstrip()
+
+    formatted = json.dumps(new_reservation, indent=4)
+    indented = '\n'.join('  ' + l for l in formatted.split('\n'))
+
+    # Check if there is an existing JSON object in the file (ignoring comments)
+    if '{' in strip_kea_comments(existing_content):
+        last_brace = existing_content.rfind('}')
+        after_brace = existing_content[last_brace + 1:]
+        # Only add a comma after the last '}' if one isn't already there
+        if not after_brace.lstrip().startswith(','):
+            existing_content = existing_content[:last_brace + 1] + ',' + after_brace
+        updated_content = f"{existing_content}\n{indented}\n"
+    else:
+        updated_content = f"{existing_content}\n\n{indented}\n" if existing_content else f"{indented}\n"
+
+    with open(target_path, "w", encoding='utf-8') as f:
+        f.write(updated_content)
+    await reload_kea_config()
     return {"status": "success", "message": "Host successfully registered!"}
 
 @app.delete("/api/delete-host/{hostname}")
 async def delete_host(hostname: str):
     found = False
     for file_path in get_all_config_files():
-        if not os.path.exists(file_path): continue
-        
+        if file_path == MAIN_CONF or not os.path.exists(file_path):
+            continue
+
         with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
             content = f.read()
-            
-        # Use our safe parser to delete the block (new_block is None by default)
-        new_content, block_found = modify_host_block(content, hostname)
-        
+
+        new_content, block_found = modify_kea_json_block(content, hostname)
         if block_found:
             with open(file_path, 'w', encoding='utf-8') as f:
                 f.write(new_content)
             found = True
-            
-    if found:
-        os.system("sudo systemctl restart isc-dhcp-server")
-        return {"status": "success", "message": f"Deleted {hostname} and restarted service"}
-    return {"status": "error", "message": f"Host {hostname} not found in any config"}
 
+    if found:
+        await reload_kea_config()
+        return {"status": "success", "message": f"Deleted {hostname} and reloaded Kea"}
+    return {"status": "error", "message": f"Host {hostname} not found in any pool file"}
+
+# --- WEBSOCKETS ---
 @app.websocket("/ws/logs")
 async def websocket_endpoint(websocket: WebSocket):
     await websocket.accept()
     try:
-        # --- Tail last 200 of the log file ---
         try:
             proc = await asyncio.create_subprocess_exec(
                 'tail', '-n', '200', LOG_FILE,
@@ -486,28 +595,27 @@ async def websocket_endpoint(websocket: WebSocket):
             )
             stdout, _ = await proc.communicate()
             if stdout:
-                for line in stdout.decode('utf-8').splitlines():
+                for line in stdout.decode('utf-8', errors='ignore').splitlines():
                     if line.strip():
                         await websocket.send_text(line + '\n')
         except Exception as e:
             print(f"History load error: {e}")
-        # --- End tail ---
 
         while True:
             try:
                 current_ino = os.stat(LOG_FILE).st_ino
-                with open(LOG_FILE, "r") as f:
+                with open(LOG_FILE, "r", encoding="utf-8", errors="ignore") as f:
                     f.seek(0, os.SEEK_END)
                     while True:
                         line = f.readline()
-                        if line: 
+                        if line:
                             await websocket.send_text(line)
-                        else: 
+                        else:
                             await asyncio.sleep(0.5)
                             if os.stat(LOG_FILE).st_ino != current_ino:
-                                break 
+                                break
             except FileNotFoundError:
-                await asyncio.sleep(0.5) 
+                await asyncio.sleep(0.5)
     except Exception:
         pass
 
@@ -516,37 +624,32 @@ async def websocket_leases_endpoint(websocket: WebSocket):
     await websocket.accept()
     try:
         try:
-            with open(LEASES_FILE, "r") as f:
+            with open(LEASES_FILE, "r", encoding="utf-8", errors="ignore") as f:
                 content = f.read()
                 if content:
                     await websocket.send_text(content)
         except FileNotFoundError:
-            pass 
+            pass
 
         while True:
             try:
                 current_ino = os.stat(LEASES_FILE).st_ino
-                
-                with open(LEASES_FILE, "r") as f:
+                with open(LEASES_FILE, "r", encoding="utf-8", errors="ignore") as f:
                     f.seek(0, os.SEEK_END)
                     while True:
                         line = f.readline()
-                        if line: 
+                        if line:
                             await websocket.send_text(line)
-                        else: 
+                        else:
                             await asyncio.sleep(1)
-                            
                             current_stats = os.stat(LEASES_FILE)
-                            
                             if current_stats.st_ino != current_ino or current_stats.st_size < f.tell():
                                 await websocket.send_text("__CLEAR_STREAM__")
-                                
-                                with open(LEASES_FILE, "r") as new_f:
+                                with open(LEASES_FILE, "r", encoding="utf-8", errors="ignore") as new_f:
                                     new_content = new_f.read()
                                     if new_content:
                                         await websocket.send_text(new_content)
-                                        
-                                break 
+                                break
             except FileNotFoundError:
                 await asyncio.sleep(1)
     except Exception as e:
@@ -556,7 +659,7 @@ async def websocket_leases_endpoint(websocket: WebSocket):
 async def websocket_tiles_endpoint(websocket: WebSocket):
     await websocket.accept()
     try:
-        await websocket.send_json(get_active_leases(LEASES_FILE))
+        await websocket.send_json(get_live_leases())
         try:
             current_ino = os.stat(LEASES_FILE).st_ino
             current_size = os.stat(LEASES_FILE).st_size
@@ -564,11 +667,11 @@ async def websocket_tiles_endpoint(websocket: WebSocket):
             current_ino, current_size = 0, 0
 
         while True:
-            await asyncio.sleep(1) 
+            await asyncio.sleep(1)
             try:
                 stats = os.stat(LEASES_FILE)
                 if stats.st_ino != current_ino or stats.st_size != current_size:
-                    await websocket.send_json(get_active_leases(LEASES_FILE))
+                    await websocket.send_json(get_live_leases())
                     current_ino = stats.st_ino
                     current_size = stats.st_size
             except FileNotFoundError:
