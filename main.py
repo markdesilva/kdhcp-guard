@@ -28,9 +28,9 @@ KEA_API_USER = "kea-api"
 KEA_API_PASS = "twsmnr11"
 
 # SQLite Databases
-DB_PATH = "/opt/dhcp-guard/ping_history.db"
-DETAILS_DB = "/opt/dhcp-guard/device_details.db"
-USERS_DB = "/opt/dhcp-guard/users.db"
+DB_PATH = "/opt/kdhcp-guard/ping_history.db"
+DETAILS_DB = "/opt/kdhcp-guard/device_details.db"
+USERS_DB = "/opt/kdhcp-guard/users.db"
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 reported_macs = set()
@@ -679,8 +679,8 @@ async def websocket_tiles_endpoint(websocket: WebSocket):
     except Exception as e:
         print(f"Tiles WS Error: {e}")
 
-app.mount("/", StaticFiles(directory="/opt/dhcp-guard", html=True), name="static")
+app.mount("/", StaticFiles(directory="/opt/kdhcp-guard", html=True), name="static")
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=8080)
