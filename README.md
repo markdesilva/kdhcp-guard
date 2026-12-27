@@ -196,7 +196,7 @@ Configure your web server to terminate SSL and proxy both standard HTTP requests
    ```
 </details>
 
-* If you are using a trunk IP to manage DHCP over multiple vLANS, use the trunk IP instead of 127.0.0.1 for the proxy configuration. Remember to configure main.py to use the trunk IP for the KEA_AGENT_URL as well.
+If you are using a trunk IP to manage DHCP over multiple vLANS, use the trunk IP instead of 127.0.0.1 for the proxy configuration. Remember to configure main.py to use the trunk IP for the KEA_AGENT_URL as well.
 
 ### 4. Systemd Service
 1. Create `/etc/systemd/system/kdhcp-guard.service`:
