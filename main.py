@@ -25,7 +25,7 @@ KEA_SERVICE = "kea-dhcp4-server"
 # Kea Control Agent API
 KEA_AGENT_URL = "http://127.0.0.1:8001"
 KEA_API_USER = "kea-api"
-KEA_API_PASS = "twsmnr11"
+KEA_API_PASS = "<kea-password>"
 
 # SQLite Databases
 DB_PATH = "/opt/kdhcp-guard/ping_history.db"
