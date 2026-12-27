@@ -52,7 +52,7 @@ The codebase was built through an intensive "vibe-coding" collaboration—and pl
 * **DHCP Server:** Kea DHCP (`kea-dhcp4-server`)
 * **Web Server:** Apache2 or NGINX (configured as an HTTPS reverse proxy)
 * **Python:** Python 3.10+ (`python3-venv`, `pip3`)
-* **Logging:** `rsyslog` configured to output Kea DHCP logs to a dedicated log file
+* **Logging:** Kea DHCP configured to output logs to a dedicated log file
 
 ---
 
