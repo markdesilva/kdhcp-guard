@@ -71,9 +71,8 @@ cd /opt/kdhcp-guard
 
 apt install -y python3-venv
 python3 -m venv venv
-source venv/bin/activate
 
-pip install fastapi uvicorn httpx websockets aiosqlite pydantic "bcrypt==4.0.1"
+pip install fastapi "uvicorn[standard]" httpx aiosqlite passlib bcrypt websockets
 ```
 
 ### 3. Webserver Reverse Proxy (Apache / NGINX)
