@@ -59,36 +59,7 @@ The codebase was built through an intensive "vibe-coding" collaboration—and pl
 ## Installation
 
 ### 1. RSyslog & Logrotate Setup
-Configure `rsyslog` to route Kea DHCP logs to `/var/log/kea-dhcp4.log` (or the log path configured in your `main.py` and `kea-dhcp4.conf`).
-
-1. Create/edit `/etc/rsyslog.d/kea-dhcp4.conf`:
-   ```text
-   if ($programname == 'kea-dhcp4' or $syslogfacility-text == 'local7') then {
-       action(type="omfile" file="/var/log/kea-dhcp4.log")
-       # Comment out 'stop' below if you also want logs written to /var/log/syslog
-       stop
-   }
-   ```
-2. Set up log rotation in `/etc/logrotate.d/kea-dhcp4`:
-   ```text
-   /var/log/kea-dhcp4.log {
-       rotate 7
-       daily
-       missingok
-       notifempty
-       compress
-       delaycompress
-       sharedscripts
-       postrotate
-           /usr/lib/rsyslog/rsyslog-rotate
-       endscript
-   }
-   ```
-3. Restart `rsyslog` and Kea:
-   ```bash
-   systemctl restart rsyslog
-   systemctl restart kea-dhcp4-server
-   ```
+Kea DHCPD has its own log rotation, so this is unnecessary. 
 
 ### 2. Clone & Python Environment
 Clone the repository into `/opt/kdhcp-guard` and set up the virtual environment:
@@ -106,7 +77,7 @@ pip install fastapi uvicorn httpx websockets aiosqlite pydantic "bcrypt==4.0.1"
 ```
 
 ### 3. Webserver Reverse Proxy (Apache / NGINX)
-Configure your web server to terminate SSL and proxy both standard HTTP requests and WebSocket connections (`/ws/logs`, `/ws/leases`, `/ws/active-tiles`) to Uvicorn on port `8000`.
+Configure your web server to terminate SSL and proxy both standard HTTP requests and WebSocket connections (`/ws/logs`, `/ws/leases`, `/ws/active-tiles`) to Uvicorn on port `8080`.
 
 <details>
 <summary><strong>Option A: Apache2 Configuration</strong></summary>
@@ -135,25 +106,25 @@ Configure your web server to terminate SSL and proxy both standard HTTP requests
        ProxyPreserveHost On
 
        <Location /ws/logs>
-           ProxyPass ws://127.0.0.1:8000/ws/logs
-           ProxyPassReverse ws://127.0.0.1:8000/ws/logs
+           ProxyPass ws://127.0.0.1:8080/ws/logs
+           ProxyPassReverse ws://127.0.0.1:8080/ws/logs
        </Location>
 
        <Location /ws/leases>
-           ProxyPass ws://127.0.0.1:8000/ws/leases
-           ProxyPassReverse ws://127.0.0.1:8000/ws/leases
+           ProxyPass ws://127.0.0.1:8080/ws/leases
+           ProxyPassReverse ws://127.0.0.1:8080/ws/leases
        </Location>
 
        <Location /ws/active-tiles>
-           ProxyPass ws://127.0.0.1:8000/ws/active-tiles
-           ProxyPassReverse ws://127.0.0.1:8000/ws/active-tiles
+           ProxyPass ws://127.0.0.1:8080/ws/active-tiles
+           ProxyPassReverse ws://127.0.0.1:8080/ws/active-tiles
        </Location>
 
-       ProxyPass /api http://127.0.0.1:8000/api
-       ProxyPassReverse /api http://127.0.0.1:8000/api
+       ProxyPass /api http://127.0.0.1:8080/api
+       ProxyPassReverse /api http://127.0.0.1:8080/api
 
-       ProxyPass / http://127.0.0.1:8000/
-       ProxyPassReverse / http://127.0.0.1:8000/
+       ProxyPass / http://127.0.0.1:8080/
+       ProxyPassReverse / http://127.0.0.1:8080/
 
        Header always set Strict-Transport-Security "max-age=63072000"
        RequestHeader set X-Forwarded-Proto "https"
@@ -187,7 +158,7 @@ Configure your web server to terminate SSL and proxy both standard HTTP requests
        proxy_set_header X-Forwarded-Proto https;
 
        location /ws/logs {
-           proxy_pass http://127.0.0.1:8000/ws/logs;
+           proxy_pass http://127.0.0.1:8080/ws/logs;
            proxy_http_version 1.1;
            proxy_set_header Upgrade $http_upgrade;
            proxy_set_header Connection "upgrade";
@@ -195,7 +166,7 @@ Configure your web server to terminate SSL and proxy both standard HTTP requests
        }
 
        location /ws/leases {
-           proxy_pass http://127.0.0.1:8000/ws/leases;
+           proxy_pass http://127.0.0.1:8080/ws/leases;
            proxy_http_version 1.1;
            proxy_set_header Upgrade $http_upgrade;
            proxy_set_header Connection "upgrade";
@@ -203,7 +174,7 @@ Configure your web server to terminate SSL and proxy both standard HTTP requests
        }
 
        location /ws/active-tiles {
-           proxy_pass http://127.0.0.1:8000/ws/active-tiles;
+           proxy_pass http://127.0.0.1:8080/ws/active-tiles;
            proxy_http_version 1.1;
            proxy_set_header Upgrade $http_upgrade;
            proxy_set_header Connection "upgrade";
@@ -211,11 +182,11 @@ Configure your web server to terminate SSL and proxy both standard HTTP requests
        }
 
        location /api/ {
-           proxy_pass http://127.0.0.1:8000/api/;
+           proxy_pass http://127.0.0.1:8080/api/;
        }
 
        location / {
-           proxy_pass http://127.0.0.1:8000/;
+           proxy_pass http://127.0.0.1:8080/;
        }
    }
    ```
