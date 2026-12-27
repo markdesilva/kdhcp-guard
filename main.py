@@ -23,7 +23,7 @@ LEASES_FILE = "/var/lib/kea/kea-leases4.csv"
 KEA_SERVICE = "kea-dhcp4-server"
 
 # Kea Control Agent API
-KEA_AGENT_URL = "http://127.0.0.1:8001"
+KEA_AGENT_URL = "http://127.0.0.1:8000"
 KEA_API_USER = "kea-api"
 KEA_API_PASS = "<kea-api-password>"
 
