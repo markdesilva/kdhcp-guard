@@ -313,6 +313,13 @@ And your included reservation files structured as JSON reservation arrays:
   ```
   *(Press `Ctrl+C` **twice** to stop the server, then type `deactivate` to exit the virtual environment.)*
 
+### Security
+  * **Local Security:**
+    Ensure main.py and *.db files to prevent local users from being able to read the files.
+    
+  * **Web Security:**
+    Apache and NGINX configs already prevent the web from serving the main.py, any database files or anything under venv.
+
 ### Logging In
 Navigate to `[https://your.server.fqdn](https://your.server.fqdn)` in your browser.
 
