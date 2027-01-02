@@ -91,20 +91,29 @@ Configure your web server to terminate SSL and proxy both standard HTTP requests
    ```apache
    <VirtualHost *:443>
        ServerName your.server.fqdn
-       DocumentRoot /opt/kdhcp-guard
 
        SSLEngine on
        SSLCertificateFile /full/path/to/your/certfile
        SSLCertificateKeyFile /full/path/to/your/keyfile
 
-       <Directory /opt/kdhcp-guard>
-           Options FollowSymLinks
-           AllowOverride None
-           Require all granted
-       </Directory>
-
        ProxyPreserveHost On
 
+       # --- 0. Block Sensitive Files (BEFORE ProxyPass) ---
+       # Block hidden files/dirs (.git, .env, etc.) except Let's Encrypt (.well-known)
+       <LocationMatch "/\.(?!well-known)">
+           Require all denied
+       </LocationMatch>
+
+       # Block databases, journals, Python source, and docs
+       <LocationMatch "(?i)\.(db|db-journal|db-wal|db-shm|sqlite|sqlite3|py|pyc|md|txt|log)$">
+           Require all denied
+       </LocationMatch>
+
+       # Block LICENSE, README, and venv directory
+       <LocationMatch "(?i)^/(LICENSE|README|venv)(/|$)">
+           Require all denied
+       </LocationMatch>
+    
        <Location /ws/logs>
            ProxyPass ws://127.0.0.1:8080/ws/logs
            ProxyPassReverse ws://127.0.0.1:8080/ws/logs
@@ -150,41 +159,48 @@ Configure your web server to terminate SSL and proxy both standard HTTP requests
        ssl_certificate_key /full/path/to/your/keyfile;
 
        add_header Strict-Transport-Security "max-age=63072000" always;
-       root /opt/kdhcp-guard;
 
+       # Default headers (inherited by /api/ and /, NOT by /ws/* blocks below)
        proxy_set_header Host $host;
        proxy_set_header X-Real-IP $remote_addr;
        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
        proxy_set_header X-Forwarded-Proto https;
 
-       location /ws/logs {
-           proxy_pass http://127.0.0.1:8080/ws/logs;
+       # --- 0. Block Sensitive Files (BEFORE proxy_pass) ---
+       # Block hidden files/dirs (.git, .env, etc.) except Let's Encrypt (.well-known)
+       location ~ /\.(?!well-known) {
+           return 403;
+       }
+
+       # Block databases, journals, Python source, and docs
+       location ~* \.(db|db-journal|db-wal|db-shm|sqlite|sqlite3|py|pyc|md|txt|log)$ {
+           return 403;
+       }
+   
+       # Block LICENSE, README, and venv directory
+       location ~* ^/(LICENSE|README|venv)(/|$) {
+           return 403;
+       }
+
+       # --- 1. WebSocket Proxy (repeat proxy_set_header so none are dropped) ---
+       location ~ ^/ws/(logs|leases|active-tiles)$ {
+           proxy_pass http://127.0.0.1:8080;
            proxy_http_version 1.1;
            proxy_set_header Upgrade $http_upgrade;
            proxy_set_header Connection "upgrade";
+           proxy_set_header Host $host;
+           proxy_set_header X-Real-IP $remote_addr;
+           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+           proxy_set_header X-Forwarded-Proto https;
            proxy_read_timeout 86400;
        }
 
-       location /ws/leases {
-           proxy_pass http://127.0.0.1:8080/ws/leases;
-           proxy_http_version 1.1;
-           proxy_set_header Upgrade $http_upgrade;
-           proxy_set_header Connection "upgrade";
-           proxy_read_timeout 86400;
-       }
-
-       location /ws/active-tiles {
-           proxy_pass http://127.0.0.1:8080/ws/active-tiles;
-           proxy_http_version 1.1;
-           proxy_set_header Upgrade $http_upgrade;
-           proxy_set_header Connection "upgrade";
-           proxy_read_timeout 86400;
-       }
-
+       # --- 2. Standard API Proxy ---
        location /api/ {
            proxy_pass http://127.0.0.1:8080/api/;
        }
 
+       # --- 3. Catch-All Frontend Proxy ---
        location / {
            proxy_pass http://127.0.0.1:8080/;
        }
